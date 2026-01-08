@@ -1,0 +1,298 @@
+<!--Trabalho para entregar-->
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Minhas Tarefas</title>
+    <link rel="stylesheet" href="style.css" />
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background-color: #f5f5f5;
+        text-align: center;
+        padding: 30px;
+      }
+
+      input {
+        padding: 8px;
+        width: 60%;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+      }
+
+      button {
+        padding: 8px 15px;
+        background-color: #000000;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+
+      li {
+        list-style: none;
+        background: white;
+        margin: 10px auto;
+        padding: 10px;
+        width: 60%;
+        border-radius: 5px;
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Minhas Tarefas Diárias</h1>
+    <div style="margin-bottom: 12px">
+      <span id="dataAtual"></span>
+      <span id="relogio" style="margin-left: 12px"></span>
+    </div>
+    <input type="text" id="novaTarefa" placeholder="Digite uma nova tarefa" />
+    <button id="adicionarBtn">Adicionar</button>
+
+    <div
+      id="timerContainer"
+      style="
+        margin: 12px auto;
+        width: 60%;
+        background: #ff9800;
+        color: #fff;
+        padding: 12px;
+        border-radius: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      "
+    >
+      <div style="text-align: left">
+        <div style="font-size: 14px">Temporizador (25 minutos)</div>
+        <div id="temporizador" style="font-size: 24px; font-weight: bold">
+          25:00
+        </div>
+      </div>
+      <div>
+        <button id="startTimerBtn">Iniciar</button>
+        <button id="stopTimerBtn">Parar</button>
+        <button id="resetTimerBtn">Reset</button>
+      </div>
+    </div>
+
+    <ul id="listaTarefas"></ul>
+
+    <script>
+      (function () {
+        let nextId = 1;
+
+        const dataEl = document.getElementById("dataAtual");
+        const relogioEl = document.getElementById("relogio");
+
+        function formatDateBrasilia(d) {
+          return new Intl.DateTimeFormat("pt-BR", {
+            dateStyle: "full",
+            timeZone: "America/Sao_Paulo",
+          }).format(d);
+        }
+
+        function formatTimeBrasilia(d) {
+          return new Intl.DateTimeFormat("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false,
+            timeZone: "America/Sao_Paulo",
+          }).format(d);
+        }
+
+        function updateDate() {
+          const now = new Date();
+          dataEl.textContent = formatDateBrasilia(now);
+        }
+
+        function updateClock() {
+          const now = new Date();
+          relogioEl.textContent = formatTimeBrasilia(now);
+        }
+
+        // Atualiza relógio a cada segundo
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        // Atualiza data agora e checa a cada minuto (garante atualização às 00:00 em Brasília)
+        updateDate();
+        setInterval(updateDate, 60 * 1000);
+
+        // Tarefas
+        document
+          .getElementById("adicionarBtn")
+          .addEventListener("click", function () {
+            const input = document.getElementById("novaTarefa");
+            const texto = input.value.trim();
+
+            if (texto === "") {
+              alert("Digite uma tarefa antes de adicionar!");
+              return;
+            }
+
+            const lista = document.getElementById("listaTarefas");
+
+            // Cria o item de lista com ID incremental
+            const li = document.createElement("li");
+            li.dataset.id = nextId;
+
+            const idSpan = document.createElement("span");
+            idSpan.textContent = nextId + " ";
+            idSpan.style.fontWeight = "bold";
+            idSpan.style.marginRight = "8px";
+
+            li.appendChild(idSpan);
+            const textNode = document.createTextNode(texto);
+            li.appendChild(textNode);
+
+            // Cria o botão de remoção
+            const removerBtn = document.createElement("button");
+            removerBtn.textContent = "Remover";
+            removerBtn.style.marginLeft = "10px";
+            removerBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              li.remove();
+            });
+
+            // Marca como concluída ao clicar (exceto no botão Remover)
+            li.addEventListener("click", (e) => {
+              if (e.target === removerBtn) return;
+              li.style.textDecoration =
+                li.style.textDecoration === "line-through"
+                  ? "none"
+                  : "line-through";
+            });
+
+            li.appendChild(removerBtn);
+            lista.appendChild(li);
+            input.value = ""; // Limpa o campo
+
+            nextId++;
+          });
+
+        // Temporizador (25 minutos) com som 5x ao término
+        const timerDuration = 25 * 60; // em segundos
+        let remaining = timerDuration;
+        let timerInterval = null;
+        let endTime = null;
+        let audioCtx = null;
+        let isRunning = false;
+
+        const temporizadorEl = document.getElementById("temporizador");
+        const startBtn = document.getElementById("startTimerBtn");
+        const stopBtn = document.getElementById("stopTimerBtn");
+        const resetBtn = document.getElementById("resetTimerBtn");
+
+        function formatMMSS(sec) {
+          const m = Math.floor(sec / 60);
+          const s = sec % 60;
+          return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        }
+
+        function updateTimerDisplay() {
+          temporizadorEl.textContent = formatMMSS(remaining);
+        }
+
+        function playBeep(times) {
+          return new Promise((resolve) => {
+            if (!audioCtx)
+              audioCtx = new (window.AudioContext ||
+                window.webkitAudioContext)();
+            let i = 0;
+            function playOnce() {
+              const o = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              o.type = "sine";
+              o.frequency.value = 800;
+              g.gain.value = 0.2;
+              o.connect(g);
+              g.connect(audioCtx.destination);
+              o.start();
+              setTimeout(() => {
+                o.stop();
+                i++;
+                if (i < times) {
+                  setTimeout(playOnce, 200);
+                } else {
+                  resolve();
+                }
+              }, 300);
+            }
+            playOnce();
+          });
+        }
+
+        function startTimer() {
+          if (isRunning) return;
+          if (!audioCtx)
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          endTime = Date.now() + remaining * 1000;
+          timerInterval = setInterval(() => {
+            remaining = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+            updateTimerDisplay();
+            if (remaining <= 0) {
+              clearInterval(timerInterval);
+              timerInterval = null;
+              isRunning = false;
+              // Toca 5 bipes e reinicia automaticamente
+              playBeep(5).then(() => {
+                if (!isRunning) {
+                  remaining = timerDuration;
+                  startTimer();
+                }
+              });
+            }
+          }, 250);
+          isRunning = true;
+        }
+
+        function stopTimer() {
+          if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+          }
+          if (endTime) {
+            remaining = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+          }
+          isRunning = false;
+          updateTimerDisplay();
+        }
+
+        function resetTimer() {
+          stopTimer();
+          remaining = timerDuration;
+          updateTimerDisplay();
+        }
+
+        startBtn.addEventListener("click", () => {
+          // criação/resume do AudioContext deve ocorrer em gesto do usuário
+          if (!audioCtx)
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          startTimer();
+        });
+
+        stopBtn.addEventListener("click", () => {
+          stopTimer();
+        });
+
+        resetBtn.addEventListener("click", () => {
+          resetTimer();
+        });
+
+        // Inicializa display
+        updateTimerDisplay();
+      })();
+    </script>
+    <script src="script.js"></script>
+  </body>
+</html>
